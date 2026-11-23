@@ -143,6 +143,8 @@ def run_task(
                 rec = _record(case, i, comp, task, model)
                 rec["agentic"] = True
                 rec["iterations"] = its
+                rec["prompt_tokens_total"] = sum(it["prompt_tokens"] or 0 for it in its)
+                rec["completion_tokens_total"] = sum(it["completion_tokens"] or 0 for it in its)
                 run["outputs"].append(rec)
             run["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
             out_path.write_text(json.dumps(run, indent=2))
@@ -205,6 +207,8 @@ def run_agentic(chain: Chain, adapter, system: str, user: str, case: Case, iters
         records.append(
             {
                 "iteration": k,
+                "prompt_tokens": comp.prompt_tokens,
+                "completion_tokens": comp.completion_tokens,
                 "raw": comp.text,
                 "reasoning": comp.reasoning,
                 "vuln_phase": vuln.phase if vuln else None,
