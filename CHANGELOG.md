@@ -2,6 +2,12 @@
 
 Minor versions can change grades or summary numbers; patch versions cannot.
 
+## 0.3.1 (2026-12-18)
+
+- Agentic runs log `prompt_tokens` and `completion_tokens` for every iteration,
+  plus `prompt_tokens_total` and `completion_tokens_total` per sample. Grades and
+  summaries are unchanged.
+
 ## 0.3.0 (2026-11-10)
 
 - detect grades gain `pinpointed` and `subject_ok` for cases with `bug_subject`
