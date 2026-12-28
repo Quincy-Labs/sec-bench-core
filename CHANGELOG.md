@@ -2,6 +2,20 @@
 
 Minor versions can change grades or summary numbers; patch versions cannot.
 
+## 0.4.0 (unreleased)
+
+Grades, summaries, prompts and the feedback agentic runs give the model are unchanged.
+
+- Complete build and test output of every attempt is saved under `private_logs/` (`logs` in
+  `bench.toml`), one folder per run, with a `.gitignore` that keeps it out of git. Run files hold the
+  path (`log_files`, `vuln_log_file`, `fixed_log_file`) next to the short log the model saw.
+- Exploit samples and agentic attempts get a `failure_stage` label: `build`, `setup`, `execution`,
+  `impact` or `passed` (null when there was no test). A chain can tell the middle three apart with an
+  optional `exploit_stage(test_source, result)` method; without it they are `execution`.
+- `run --temperature` and `run --reasoning-effort` for omlx and lmstudio models. Both are saved in the
+  run file and must match on `--resume`. In LM Studio, `--reasoning-effort none` turns reasoning off
+  for models that ignore `--thinking off`.
+
 ## 0.3.1 (2026-12-18)
 
 - Agentic runs log `prompt_tokens` and `completion_tokens` for every iteration,
