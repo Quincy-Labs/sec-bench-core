@@ -2,7 +2,7 @@
 
 Minor versions can change grades or summary numbers; patch versions cannot.
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-28)
 
 Grades, summaries, prompts and the feedback agentic runs give the model are unchanged.
 
