@@ -57,6 +57,7 @@ my-bench/
 chain = "my_bench.chain:MyChain"   # required
 cases = "cases"                    # optional (default cases/)
 results = "results"                # optional (default results/)
+logs = "private_logs"              # optional (default private_logs/)
 ```
 
 The directory holding `bench.toml` is put on `sys.path`, so the chain module
@@ -135,11 +136,21 @@ class MyChain:
 A run writes one JSON file:
 
 - **Top level**: `run_id`, `model`, `task`, `samples`, `agentic`, `iters`, `thinking`,
-  `max_tokens`, `lmstudio_defaults`, `prompt_sha256`, **`core_version`**, **`chain`**,
+  `max_tokens`, `temperature`, `reasoning_effort`, `lmstudio_defaults`, `prompt_sha256`, **`core_version`**, **`chain`**,
   `started_at`, `finished_at`, `outputs`.
 - **Each output**: `task`, `model`, `case`, `sample`, `raw`, `reasoning`, `latency_s`,
   `prompt_tokens`, `completion_tokens`, `cost_usd`, `error`, `timestamp`. Agentic runs
   also have `agentic` and `iterations`.
+
+Complete build and test output is saved under `private_logs/<run_id>/`, with a `.gitignore`
+that keeps it out of git; it can contain model answers and case code. Records hold the paths
+(`log_files`, `vuln_log_file`, `fixed_log_file`). An agentic model still sees only the last 1,500
+characters, which is what `vuln_log` keeps.
+
+Exploit samples and agentic attempts also get `failure_stage`: `build`, `setup`, `execution`,
+`impact` or `passed`, or null when there was no test. It is a label and never affects a grade.
+A chain names the stage of a test that compiled but failed with an optional
+`exploit_stage(test_source, result)` method; without it the label is `execution`.
 
 `grade` adds `grade` to each output and a `summary` (with the grader's own
 `core_version` and `chain`). The summary holds strict/lenient best@k and mean,

@@ -66,11 +66,21 @@ def cmd_run(args, chain, cfg) -> int:
             iters=args.iters,
             thinking=thinking,
             max_tokens=args.max_tokens,
+            temperature=args.temperature,
+            reasoning_effort=args.reasoning_effort,
         )
     out_path = args.out if args.out else cfg.results / f"{run['run_id']}.json"
     adapter = get_adapter(args.model)
     if thinking is not None:
         adapter.thinking = thinking
+    for name in ("temperature", "reasoning_effort"):
+        value = getattr(args, name)
+        if args.resume and run.get(name) != value:
+            raise SystemExit(f"--resume: {args.out} has {name}={run.get(name)!r}, not {value!r}")
+        if value is not None:
+            if not hasattr(adapter, name):
+                raise SystemExit(f"--{name.replace('_', '-')} is not supported for {args.model}")
+            setattr(adapter, name, value)
     run_task(
         chain,
         adapter,
@@ -81,6 +91,7 @@ def cmd_run(args, chain, cfg) -> int:
         max_tokens=args.max_tokens,
         agentic=args.agentic,
         iters=args.iters,
+        logs_root=cfg.logs,
     )
     return 0
 
@@ -89,7 +100,7 @@ def cmd_grade(args, chain, cfg) -> int:
     from .grade import grade_file
 
     try:
-        run = grade_file(chain, args.results, args.cases or cfg.cases, out=args.out)
+        run = grade_file(chain, args.results, args.cases or cfg.cases, out=args.out, logs_root=cfg.logs)
     except ValueError as e:
         raise SystemExit(str(e)) from e
     print("summary", json.dumps(run["summary"], indent=1))
@@ -161,6 +172,15 @@ def parser() -> argparse.ArgumentParser:
         choices=["on", "off", "default"],
         default="default",
         help="ask the server to pin thinking/reasoning (some servers ignore this)",
+    )
+    p.add_argument(
+        "--reasoning-effort",
+        default=None,
+        help="sent as reasoning_effort (omlx and lmstudio only); in LM Studio 'none' really turns "
+        "reasoning off, which --thinking off does not",
+    )
+    p.add_argument(
+        "--temperature", type=float, default=None, help="override the default 0.2 (omlx and lmstudio only)"
     )
     p.add_argument(
         "--max-tokens",

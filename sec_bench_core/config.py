@@ -5,6 +5,7 @@ bench.toml (in the directory you run `sec-bench` from):
     chain = "my_bench.chain:MyChain"   # required: module path and class name
     cases = "cases"                    # optional default for --cases
     results = "results"                # optional default results folder
+    logs = "private_logs"              # optional folder for full logs; ignores itself in git
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ class BenchConfig:
     chain_spec: str
     cases: Path
     results: Path
+    logs: Path
 
 
 def read_config(root: Path | None = None) -> BenchConfig:
@@ -49,6 +51,7 @@ def read_config(root: Path | None = None) -> BenchConfig:
         chain_spec=spec,
         cases=root / data.get("cases", "cases"),
         results=root / data.get("results", "results"),
+        logs=root / data.get("logs", "private_logs"),
     )
 
 

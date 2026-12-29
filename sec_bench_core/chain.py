@@ -49,10 +49,14 @@ class TestResult:
     phase: str
     log: str
     returncode: int | None = None
+    full_log: str | None = None
+    """Complete output when log is shortened. Saved to the private logs folder, never shown to a model."""
 
 
 @runtime_checkable
 class Chain(Protocol):
+    """Optional extra member: exploit_stage(test_source, result) -> str | None (see stages.py)."""
+
     name: str
     """Short chain id written into every results file, e.g. "solana"."""
 

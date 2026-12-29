@@ -35,6 +35,8 @@ class OmlxAdapter:
         self.base_url = (base_url or os.environ.get("OMLX_URL", "http://127.0.0.1:8001/v1")).rstrip("/")
         self.api_key = default_api_key()
         self.thinking = thinking  # None = server default
+        self.temperature: float | None = None  # None = the harness default passed by the caller
+        self.reasoning_effort: str | None = None  # None = not sent
 
     def complete_conversation(
         self, messages: list[dict], temperature: float = 0.2, max_tokens: int = 16384
@@ -45,10 +47,13 @@ class OmlxAdapter:
         body = {
             "model": self.model,
             "stream": False,
-            "temperature": temperature,
+            "temperature": temperature if self.temperature is None else self.temperature,
             "max_tokens": max_tokens,
             "messages": messages,
         }
+        if self.reasoning_effort is not None:
+            # LM Studio ignores the two "thinking" fields below; this one it obeys.
+            body["reasoning_effort"] = self.reasoning_effort
         if self.thinking is not None:
             # Pin reasoning on/off: thinking models otherwise spend the whole
             # token budget on reasoning and return empty content.

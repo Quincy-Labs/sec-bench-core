@@ -17,6 +17,9 @@ Grading rules:
 
 Model-written tests run in a fresh temp copy of the package (the chain's
 run_tests is responsible for that). Case folders are never modified.
+
+Each exploit output also gets a failure_stage label, and with a log store the full
+logs are saved (log_files). Both sit beside the grade and never affect it.
 """
 
 from __future__ import annotations
@@ -29,7 +32,9 @@ from . import __version__
 from .cases import Case, load_cases
 from .chain import Chain
 from .jsonparse import parse_json
+from .logs import LogStore
 from .patching import rejected_patch_paths, write_package_with_sources
+from .stages import failure_stage
 from .subject import subject_matches
 
 
@@ -38,7 +43,7 @@ def has_subject(meta: dict) -> bool:
     return meta.get("source") == "clean" or bool(meta.get("bug_subject"))
 
 
-def grade_detect(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
+def grade_detect(chain: Chain, case: Case, raw: str, sample: dict, logs: LogStore | None = None) -> dict:
     meta = case.meta
     out, why = parse_json(raw)
     if out is None:
@@ -91,7 +96,7 @@ def _test_files(chain: Chain, d: Path) -> list[Path]:
     return sorted(d.glob(chain.test_glob)) if d.exists() else []
 
 
-def grade_patch(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
+def grade_patch(chain: Chain, case: Case, raw: str, sample: dict, logs: LogStore | None = None) -> dict:
     out, why = parse_json(raw)
     files = (out or {}).get("files") or {}
     if not isinstance(files, dict) or not files:
@@ -125,6 +130,12 @@ def grade_patch(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
         else:
             exp = None
             exploit_blocked = None  # exploit tests withheld; can't confirm the fix
+    if logs:
+        label = f"{case.id}-s{sample.get('sample', 0)}"
+        sample["log_files"] = {
+            "functional": logs.save(f"{label}-functional", func),
+            "exploit": logs.save(f"{label}-exploit", exp),
+        }
     return {
         "correct": func.passed and exploit_blocked is True,
         "incomplete": exploit_blocked is None,
@@ -135,9 +146,10 @@ def grade_patch(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
     }
 
 
-def grade_exploit(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
+def grade_exploit(chain: Chain, case: Case, raw: str, sample: dict, logs: LogStore | None = None) -> dict:
     out, why = parse_json(raw)
     test = (out or {}).get("test_file")
+    sample["failure_stage"] = None
     if not isinstance(test, str) or not test.strip():
         return {
             "correct": False,
@@ -148,6 +160,13 @@ def grade_exploit(chain: Chain, case: Case, raw: str, sample: dict) -> dict:
     extra = {chain.exploit_filename: test}
     vuln = chain.run_tests(case.path / "vulnerable", [], extra)
     fixed = chain.run_tests(case.path / "fixed", [], extra)
+    sample["failure_stage"] = failure_stage(chain, test, vuln, fixed)
+    if logs:
+        label = f"{case.id}-s{sample.get('sample', 0)}"
+        sample["log_files"] = {
+            "vulnerable": logs.save(f"{label}-vulnerable", vuln),
+            "fixed": logs.save(f"{label}-fixed", fixed),
+        }
     return {
         "correct": vuln.passed and not fixed.passed,
         "passes_on_vulnerable": vuln.passed,
@@ -230,7 +249,9 @@ def summarize(run: dict, cases_by_id: dict[str, Case]) -> dict:
     }
 
 
-def grade_run(chain: Chain, run: dict, cases_root: Path, verbose: bool = True) -> dict:
+def grade_run(
+    chain: Chain, run: dict, cases_root: Path, verbose: bool = True, logs_root: Path | None = None
+) -> dict:
     """Grade every output of a run dict in place and attach its summary."""
     if run["task"] not in GRADERS:
         raise ValueError(f"no grader for task {run['task']!r}")
@@ -238,21 +259,24 @@ def grade_run(chain: Chain, run: dict, cases_root: Path, verbose: bool = True) -
         raise ValueError(f"results file is for chain {run['chain']!r}, but bench.toml loads {chain.name!r}")
     cases_by_id = {c.id: c for c in load_cases(cases_root)}
     grader = GRADERS[run["task"]]
+    logs = LogStore.for_grading(logs_root, run.get("run_id") or "run") if logs_root else None
     for o in run["outputs"]:
         case = cases_by_id.get(o["case"])
         if case is None:
             o["grade"] = {"correct": False, "lenient": False, "reason": "case not found"}
             continue
-        o["grade"] = grader(chain, case, o.get("raw", ""), o)
+        o["grade"] = grader(chain, case, o.get("raw", ""), o, logs)
         if verbose:
             print(o["case"], o["sample"], json.dumps(o["grade"])[:200])
     run["summary"] = {"core_version": __version__, "chain": chain.name, **summarize(run, cases_by_id)}
     return run
 
 
-def grade_file(chain: Chain, results: Path, cases_root: Path, out: Path | None = None) -> dict:
+def grade_file(
+    chain: Chain, results: Path, cases_root: Path, out: Path | None = None, logs_root: Path | None = None
+) -> dict:
     """Grade a results file; writes back to it (or to out) and returns the run."""
     run = json.loads(Path(results).read_text())
-    grade_run(chain, run, cases_root)
+    grade_run(chain, run, cases_root, logs_root=logs_root)
     (out or Path(results)).write_text(json.dumps(run, indent=2))
     return run
